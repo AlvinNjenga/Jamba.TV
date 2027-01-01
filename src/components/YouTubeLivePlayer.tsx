@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Volume2 } from 'lucide-react'
 
 type Player = { destroy: () => void; mute: () => void; unMute: () => void; playVideo: () => void }
 type PlayerApi = { Player: new (frame: HTMLIFrameElement, options: {
@@ -52,6 +53,8 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
   onUnavailable: (videoId: string) => void
 }) {
   const container = useRef<HTMLDivElement>(null)
+  const player = useRef<Player>(null)
+  const [showSound, setShowSound] = useState(false)
 
   useEffect(() => {
     const host = container.current
@@ -65,7 +68,7 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
     frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
 
     let disposed = false
-    let player: Player | undefined
+    let startedMuted = false
     let stopAutoplay: (() => void) | undefined
     let retryMuted: (() => void) | undefined
     const fail = () => { if (!disposed) onUnavailable(videoId) }
@@ -73,7 +76,7 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
     loadPlayerApi().then(api => {
       if (disposed) return
       host.append(frame)
-      player = new api.Player(frame, {
+      player.current = new api.Player(frame, {
         events: {
           onReady: ({ target }) => {
             if (disposed) return
@@ -93,6 +96,7 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
                 target.unMute()
               } else {
                 stopAutoplay()
+                startedMuted = true
                 target.mute()
               }
               target.playVideo()
@@ -113,7 +117,14 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
           onError: fail,
           onAutoplayBlocked: () => retryMuted?.(),
           onStateChange: ({ data }) => {
-            if (data === 1) stopAutoplay?.()
+            if (disposed) return
+            if (data === 1) {
+              stopAutoplay?.()
+              if (startedMuted) {
+                startedMuted = false
+                setShowSound(true)
+              }
+            }
             if (data === 0) fail()
           },
         },
@@ -124,10 +135,17 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
       disposed = true
       window.clearTimeout(timeout)
       stopAutoplay?.()
-      player?.destroy()
+      player.current?.destroy()
+      player.current = null
       frame.remove()
     }
   }, [videoId, onUnavailable])
 
-  return <div className="player-frame" ref={container} />
+  return <>
+    {showSound && <button className="button primary player-sound" type="button" lang="en" onClick={() => {
+      player.current?.unMute()
+      setShowSound(false)
+    }}><Volume2 size={18} aria-hidden="true" /> Turn on sound</button>}
+    <div className="player-frame" ref={container} />
+  </>
 }
