@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 
-type Player = { destroy: () => void; mute: () => void; playVideo: () => void }
+type Player = { destroy: () => void; mute: () => void; unMute: () => void; playVideo: () => void }
 type PlayerApi = { Player: new (frame: HTMLIFrameElement, options: {
   events: {
     onReady: (event: { target: Player }) => void
     onError: () => void
+    onAutoplayBlocked: () => void
     onStateChange: (event: { data: number }) => void
   }
 }) => Player }
@@ -66,6 +67,7 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
     let disposed = false
     let player: Player | undefined
     let stopAutoplay: (() => void) | undefined
+    let retryMuted: (() => void) | undefined
     const fail = () => { if (!disposed) onUnavailable(videoId) }
     const timeout = window.setTimeout(fail, 15000)
     loadPlayerApi().then(api => {
@@ -77,10 +79,22 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
             if (disposed) return
             window.clearTimeout(timeout)
             let mostlyVisible = false
+            let pendingPlayback: 'sound' | 'muted' | undefined = 'sound'
             const startPlayback = () => {
-              if (!stopAutoplay || !mostlyVisible || document.visibilityState !== 'visible') return
-              stopAutoplay()
-              target.mute()
+              if (!stopAutoplay || !pendingPlayback || !mostlyVisible || document.visibilityState !== 'visible') return
+              const playback = pendingPlayback
+              pendingPlayback = undefined
+              if (playback === 'sound') {
+                retryMuted = () => {
+                  retryMuted = undefined
+                  pendingPlayback = 'muted'
+                  startPlayback()
+                }
+                target.unMute()
+              } else {
+                stopAutoplay()
+                target.mute()
+              }
               target.playVideo()
             }
             const observer = new IntersectionObserver(([entry]) => {
@@ -91,11 +105,13 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
               observer.disconnect()
               document.removeEventListener('visibilitychange', startPlayback)
               stopAutoplay = undefined
+              retryMuted = undefined
             }
             observer.observe(frame)
             document.addEventListener('visibilitychange', startPlayback)
           },
           onError: fail,
+          onAutoplayBlocked: () => retryMuted?.(),
           onStateChange: ({ data }) => {
             if (data === 1) stopAutoplay?.()
             if (data === 0) fail()
