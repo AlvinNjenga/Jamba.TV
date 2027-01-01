@@ -1,0 +1,13 @@
+{
+  "type": "module",
+  "private": true,
+  "scripts": {"test": "node --experimental-strip-types --test test/metadata.test.mjs", "typecheck": "tsc --noEmit"},
+  "devDependencies": {
+    "@sanity/blueprints": "0.41.2",
+    "@types/node": "^22.20.8"
+  },
+  "dependencies": {
+    "@sanity/client": "^8.18.0",
+    "@sanity/functions": "^1.13.0"
+  }
+}

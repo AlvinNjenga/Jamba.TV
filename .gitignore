@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.npm-cache/
+.env
+.env*.local
+/.secrets/
+/.local-project/
+.sanity/
+studio/.env*
+!studio/.env.example
+studio/.npmrc

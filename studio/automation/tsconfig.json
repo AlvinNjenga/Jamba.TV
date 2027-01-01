@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {"types": ["node"], "allowImportingTsExtensions": true},
+  "include": ["sanity.blueprint.ts", "functions/**/*.ts"],
+  "exclude": ["node_modules", "functions/**/.build"]
+}
