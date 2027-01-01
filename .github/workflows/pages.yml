@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '2,32 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -29,6 +31,17 @@ jobs:
           cp .env.example .env.production.local
           npm run build
           node scripts/pages-routes.mjs
+      - name: Update YouTube live status
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: ${{ github.event_name != 'schedule' }}
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          if [ -z "$YOUTUBE_API_KEY" ]; then
+            echo 'YouTube live status is offline until YOUTUBE_API_KEY is configured.'
+          else
+            node scripts/youtube-live.mjs
+          fi
       - uses: actions/upload-pages-artifact@v5.0.1
         if: github.ref == 'refs/heads/main'
         with:

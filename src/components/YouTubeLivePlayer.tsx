@@ -1,0 +1,91 @@
+import { useEffect, useRef } from 'react'
+
+type Player = { destroy: () => void }
+type PlayerApi = { Player: new (frame: HTMLIFrameElement, options: {
+  events: {
+    onReady: () => void
+    onError: () => void
+    onStateChange: (event: { data: number }) => void
+  }
+}) => Player }
+
+const youtube = window as Window & { YT?: PlayerApi; onYouTubeIframeAPIReady?: () => void }
+let apiRequest: Promise<PlayerApi> | undefined
+
+function loadPlayerApi() {
+  if (youtube.YT?.Player) return Promise.resolve(youtube.YT)
+  if (!apiRequest) {
+    apiRequest = new Promise<PlayerApi>((resolve, reject) => {
+      const script = document.createElement('script')
+      const previous = youtube.onYouTubeIframeAPIReady
+      const timeout = window.setTimeout(fail, 10000)
+      function cleanup() {
+        window.clearTimeout(timeout)
+        if (youtube.onYouTubeIframeAPIReady === ready) youtube.onYouTubeIframeAPIReady = previous
+      }
+      function fail() {
+        cleanup()
+        script.remove()
+        reject(new Error('YouTube player API unavailable'))
+      }
+      function ready() {
+        if (!youtube.YT?.Player) { fail(); return }
+        cleanup()
+        resolve(youtube.YT)
+        previous?.()
+      }
+      youtube.onYouTubeIframeAPIReady = ready
+      script.src = 'https://www.youtube.com/iframe_api'
+      script.onerror = fail
+      document.head.append(script)
+    }).catch(error => {
+      apiRequest = undefined
+      throw error
+    })
+  }
+  return apiRequest
+}
+
+export function YouTubeLivePlayer({ videoId, onUnavailable }: {
+  videoId: string
+  onUnavailable: (videoId: string) => void
+}) {
+  const container = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const host = container.current
+    if (!host) return
+    const frame = document.createElement('iframe')
+    const url = new URL(`https://www.youtube-nocookie.com/embed/${videoId}`)
+    url.search = new URLSearchParams({ enablejsapi: '1', origin: window.location.origin, playsinline: '1' }).toString()
+    frame.src = url.href
+    frame.title = 'Jamba TV – YouTube Live'
+    frame.referrerPolicy = 'strict-origin-when-cross-origin'
+    frame.allow = 'encrypted-media; picture-in-picture; fullscreen'
+
+    let disposed = false
+    let player: Player | undefined
+    const fail = () => { if (!disposed) onUnavailable(videoId) }
+    const timeout = window.setTimeout(fail, 15000)
+    loadPlayerApi().then(api => {
+      if (disposed) return
+      host.append(frame)
+      player = new api.Player(frame, {
+        events: {
+          onReady: () => window.clearTimeout(timeout),
+          onError: fail,
+          onStateChange: ({ data }) => { if (data === 0) fail() },
+        },
+      })
+    }).catch(fail)
+
+    return () => {
+      disposed = true
+      window.clearTimeout(timeout)
+      player?.destroy()
+      frame.remove()
+    }
+  }, [videoId, onUnavailable])
+
+  return <div className="player-frame" ref={container} />
+}

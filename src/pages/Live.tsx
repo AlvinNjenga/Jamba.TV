@@ -3,6 +3,8 @@ import { Metadata } from '../components/Layout'
 import { ProgrammeGrid } from '../components/Cards'
 import { broadcast } from '../content/broadcast'
 import { MeshcastPlayer } from '../components/MeshcastPlayer'
+import { YouTubeLivePlayer } from '../components/YouTubeLivePlayer'
+import { useYouTubeLive } from '../content/useYouTubeLive'
 
 function BroadcastPlayer({ onPlaying }: { onPlaying: (playing: boolean) => void }) {
   const player = useRef<HTMLVideoElement>(null)
@@ -71,6 +73,19 @@ function BroadcastPlayer({ onPlaying }: { onPlaying: (playing: boolean) => void 
 
 export function Live() {
   const [playing, setPlaying] = useState(false)
+  const [failedVideo, setFailedVideo] = useState<string>()
+  const youtube = useYouTubeLive(broadcast.kind === 'meshcast' && !broadcast.demo)
+  const youtubeId = youtube.videoId !== failedVideo ? youtube.videoId : undefined
+  useEffect(() => { if (youtubeId) setPlaying(false) }, [youtubeId])
+
+  let player = broadcast.kind === 'meshcast'
+    ? <MeshcastPlayer source={broadcast.source} onPlaying={setPlaying} />
+    : <BroadcastPlayer onPlaying={setPlaying} />
+  if (youtubeId) player = <YouTubeLivePlayer key={youtubeId} videoId={youtubeId} onUnavailable={setFailedVideo} />
+  if (youtube.checking) player = <div className="player-frame" aria-busy="true">
+    <p className="player-loading" role="status">Terera video ĩambĩrĩrie…</p>
+  </div>
+
   return <>
     <Metadata title="Wĩrorere Jamba TV" description="Wĩrorere Jamba TV. TV ya Gĩkũyũ kuuma Kenya." />
     <div className="live-surface">
@@ -78,9 +93,9 @@ export function Live() {
         <div className="live-header">
           <img src={`${import.meta.env.BASE_URL}media/logo.jpg`} alt="Jamba TV" width="1061" height="257" />
           <div><h1>Wĩrorere Jamba TV</h1><p>TV ya Gĩkũyũ kuuma Kenya.</p></div>
-          {(broadcast.kind !== 'meshcast' || playing) && <span className="status"><i /> {broadcast.demo ? 'Kĩonereria kĩa kũgeria' : playing ? 'Ĩraoneka rĩu' : 'Tabarĩra'}</span>}
+          {(broadcast.kind !== 'meshcast' || youtubeId || playing) && <span className="status"><i /> {broadcast.demo ? 'Kĩonereria kĩa kũgeria' : youtubeId || playing ? 'Ĩraoneka rĩu' : 'Tabarĩra'}</span>}
         </div>
-        {broadcast.kind === 'meshcast' ? <MeshcastPlayer source={broadcast.source} onPlaying={setPlaying} /> : <BroadcastPlayer onPlaying={setPlaying} />}
+        {player}
       </section>
     </div>
     <section className="section shell"><div className="section-heading"><h2>Rora mĩbango iitũ</h2></div><ProgrammeGrid /></section>
