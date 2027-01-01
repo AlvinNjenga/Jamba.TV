@@ -4,7 +4,7 @@ The React website lives in `src/`. Sanity Studio lives in `studio/`, with its ow
 
 ## Run locally
 
-Use Node.js 22.12 or later. Copy `.env.example` to `.env.local`, then run `npm ci` and `npm run dev` from the repository root. The example contains the public Sanity project and dataset settings used by the website.
+Use Node.js 22.21 or later. Copy `.env.example` to `.env.local`, then run `npm ci` and `npm run dev` from the repository root. The example contains the public Sanity project and dataset settings used by the website.
 
 To run Sanity Studio, use `npm ci --prefix studio` and `npm run dev --prefix studio`.
 
