@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 
-type Player = { destroy: () => void }
+type Player = { destroy: () => void; mute: () => void; playVideo: () => void }
 type PlayerApi = { Player: new (frame: HTMLIFrameElement, options: {
   events: {
-    onReady: () => void
+    onReady: (event: { target: Player }) => void
     onError: () => void
     onStateChange: (event: { data: number }) => void
   }
@@ -61,10 +61,11 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
     frame.src = url.href
     frame.title = 'Jamba TV – YouTube Live'
     frame.referrerPolicy = 'strict-origin-when-cross-origin'
-    frame.allow = 'encrypted-media; picture-in-picture; fullscreen'
+    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'
 
     let disposed = false
     let player: Player | undefined
+    let stopAutoplay: (() => void) | undefined
     const fail = () => { if (!disposed) onUnavailable(videoId) }
     const timeout = window.setTimeout(fail, 15000)
     loadPlayerApi().then(api => {
@@ -72,9 +73,33 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
       host.append(frame)
       player = new api.Player(frame, {
         events: {
-          onReady: () => window.clearTimeout(timeout),
+          onReady: ({ target }) => {
+            if (disposed) return
+            window.clearTimeout(timeout)
+            let mostlyVisible = false
+            const startPlayback = () => {
+              if (!stopAutoplay || !mostlyVisible || document.visibilityState !== 'visible') return
+              stopAutoplay()
+              target.mute()
+              target.playVideo()
+            }
+            const observer = new IntersectionObserver(([entry]) => {
+              mostlyVisible = entry.intersectionRatio >= 0.51
+              startPlayback()
+            }, { threshold: 0.51 })
+            stopAutoplay = () => {
+              observer.disconnect()
+              document.removeEventListener('visibilitychange', startPlayback)
+              stopAutoplay = undefined
+            }
+            observer.observe(frame)
+            document.addEventListener('visibilitychange', startPlayback)
+          },
           onError: fail,
-          onStateChange: ({ data }) => { if (data === 0) fail() },
+          onStateChange: ({ data }) => {
+            if (data === 1) stopAutoplay?.()
+            if (data === 0) fail()
+          },
         },
       })
     }).catch(fail)
@@ -82,6 +107,7 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
     return () => {
       disposed = true
       window.clearTimeout(timeout)
+      stopAutoplay?.()
       player?.destroy()
       frame.remove()
     }
