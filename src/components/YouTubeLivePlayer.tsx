@@ -48,9 +48,10 @@ function loadPlayerApi() {
   return apiRequest
 }
 
-export function YouTubeLivePlayer({ videoId, onUnavailable }: {
-  videoId: string
-  onUnavailable: (videoId: string) => void
+export function YouTubeLivePlayer({ source, onPlaying, onUnavailable }: {
+  source: string
+  onPlaying: (playing: boolean) => void
+  onUnavailable: () => void
 }) {
   const container = useRef<HTMLDivElement>(null)
   const player = useRef<Player>(null)
@@ -60,8 +61,10 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
     const host = container.current
     if (!host) return
     const frame = document.createElement('iframe')
-    const url = new URL(`https://www.youtube-nocookie.com/embed/${videoId}`)
-    url.search = new URLSearchParams({ enablejsapi: '1', origin: window.location.origin, playsinline: '1' }).toString()
+    const url = new URL(source)
+    url.searchParams.set('enablejsapi', '1')
+    url.searchParams.set('origin', window.location.origin)
+    url.searchParams.set('playsinline', '1')
     frame.src = url.href
     frame.title = 'Jamba TV – YouTube Live'
     frame.referrerPolicy = 'strict-origin-when-cross-origin'
@@ -71,7 +74,7 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
     let startedMuted = false
     let stopAutoplay: (() => void) | undefined
     let retryMuted: (() => void) | undefined
-    const fail = () => { if (!disposed) onUnavailable(videoId) }
+    const fail = () => { if (!disposed) onUnavailable() }
     const timeout = window.setTimeout(fail, 15000)
     loadPlayerApi().then(api => {
       if (disposed) return
@@ -120,6 +123,7 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
             if (disposed) return
             if (data === 1) {
               stopAutoplay?.()
+              onPlaying(true)
               if (startedMuted) {
                 startedMuted = false
                 setShowSound(true)
@@ -139,7 +143,7 @@ export function YouTubeLivePlayer({ videoId, onUnavailable }: {
       player.current = null
       frame.remove()
     }
-  }, [videoId, onUnavailable])
+  }, [source, onPlaying, onUnavailable])
 
   return <>
     {showSound && <button className="button primary player-sound" type="button" lang="en" onClick={() => {

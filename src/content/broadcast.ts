@@ -1,9 +1,9 @@
 export const broadcast: {
   source: string
-  kind: 'mp4' | 'hls' | 'meshcast'
+  kind: 'mp4' | 'hls' | 'youtube'
   demo: boolean
 } = {
-  source: 'https://meshcast.io/view.html?geo=de1&id=jambatvweb',
-  kind: 'meshcast',
+  source: 'https://www.youtube-nocookie.com/embed/live_stream?channel=UCIyDOcM97LyDAeUMTK_otCg',
+  kind: 'youtube',
   demo: false,
 }
